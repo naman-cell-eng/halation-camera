@@ -20,6 +20,7 @@ let previousTime = -1;
 let lastRender = 0;
 let showOriginal = false;
 let capturing = false;
+let previewReady = false;
 let exportFile = null;
 let exportURL = null;
 
@@ -59,19 +60,21 @@ function updateGrid() {
 }
 
 function updateCaptureButton() {
-  $('shoot').disabled = capturing || !sourceDimensions(source).width;
+  const dimensions = sourceDimensions(source);
+  $('shoot').disabled = capturing || !previewReady || !dimensions.width || !dimensions.height;
+  $('shoot').title = capturing ? 'Preparing JPEG' : $('shoot').disabled ? 'Start the camera or import a photo first' : 'Capture and export the current photo';
 }
 
 function renderPreview() {
   if (!source) return;
   try {
-    if (render(preview, source, settings, showOriginal)) {
-      $('empty-preview').hidden = true;
-      updateCaptureButton();
-    }
+    previewReady = render(preview, source, settings, showOriginal);
+    if (previewReady) $('empty-preview').hidden = true;
   } catch {
+    previewReady = false;
     status('Could not display this image. Try another JPEG or PNG.', true);
   }
+  updateCaptureButton();
 }
 
 function updateSettings() {
@@ -82,7 +85,7 @@ function updateSettings() {
   $('ev').textContent = (settings.exposure > 0 ? '+' : '') + settings.exposure + ' EV';
   $('grain-value').textContent = settings.grain + '%';
   $('vignette-value').textContent = settings.vignette + '%';
-  const factor = 640 / Math.max(frame.width, frame.height);
+  const factor = (source === video ? 480 : 640) / Math.max(frame.width, frame.height);
   const width = Math.round(frame.width * factor);
   const height = Math.round(frame.height * factor);
   if (view.width !== width || view.height !== height) {
@@ -96,10 +99,12 @@ function updateSettings() {
 
 function selectSource(item, label) {
   source = item;
+  previewReady = false;
   $('mode').textContent = label;
   $('empty-preview').hidden = Boolean(sourceDimensions(item).width);
+  $('empty-preview').textContent = 'Start camera or import a photo';
   updateCaptureButton();
-  renderPreview();
+  updateSettings();
 }
 
 function returnToStill() {
@@ -129,7 +134,7 @@ function stopCamera() {
 
 function loop(time) {
   if (source !== video || !stream) return;
-  if (video.readyState >= 2 && previousTime !== video.currentTime && time - lastRender >= 33) {
+  if (video.readyState >= 2 && previousTime !== video.currentTime && time - lastRender >= 66) {
     renderPreview();
     previousTime = video.currentTime;
     lastRender = time;
@@ -138,8 +143,13 @@ function loop(time) {
 }
 
 async function startCamera(direction) {
+  const policy = document.permissionsPolicy || document.featurePolicy;
+  if (policy && typeof policy.allowsFeature === 'function' && !policy.allowsFeature('camera')) {
+    status('This page cannot access your camera in the current browser view. Open Halation directly in Chrome or Safari, or choose Device camera.', true);
+    return;
+  }
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    status('Live camera needs a secure browser. Open Halation directly over HTTPS or use Device camera.', true);
+    status('Live camera needs a secure browser with camera support. Open Halation directly in Chrome or Safari, or choose Device camera.', true);
     return;
   }
   const id = ++operation;
@@ -206,6 +216,10 @@ $('flip').onclick = () => startCamera(facing === 'environment' ? 'user' : 'envir
 async function importPhoto(event) {
   const file = event.target.files?.[0];
   event.target.value = '';
+  if (file) await importFile(file);
+}
+
+async function importFile(file) {
   if (!file) return;
   const id = ++operation;
   if (cameraPending) {
@@ -239,6 +253,34 @@ async function importPhoto(event) {
 
 $('file').onchange = importPhoto;
 $('native-camera').onchange = importPhoto;
+$('stage').ondragover = event => {
+  event.preventDefault();
+  $('stage').dataset.drag = 'true';
+};
+$('stage').ondragleave = () => { $('stage').dataset.drag = 'false'; };
+$('stage').ondrop = event => {
+  event.preventDefault();
+  $('stage').dataset.drag = 'false';
+  const file = event.dataTransfer?.files?.[0];
+  if (file) return importFile(file);
+};
+window.addEventListener('paste', event => {
+  const files = Array.from(event.clipboardData?.files || []);
+  const photo = files.find(file => file.type.startsWith('image/'));
+  if (photo) {
+    event.preventDefault();
+    return importFile(photo);
+  }
+});
+$('sample-button').onclick = () => {
+  if (!sample.complete || !sample.naturalWidth) {
+    status('Sample photo is not available yet. Import a JPEG or PNG instead.', true);
+    return;
+  }
+  stopCamera();
+  selectSource(sample, 'Sample frame');
+  status('Sample loaded. Choose a film and capture a frame.');
+};
 
 for (const stock of engine.stocks) {
   const button = document.createElement('button');
@@ -257,6 +299,7 @@ for (const stock of engine.stocks) {
   button.append(thumbnail, title, note);
   button.onclick = () => {
     settings.stock = stock.id;
+    if (showOriginal) setOriginal(false, false);
     updateSettings();
   };
   $('films').append(button);
@@ -287,17 +330,18 @@ const controls = {
   vignette: ['vignette', Number],
 };
 Object.entries(controls).forEach(([id, [key, convert]]) => {
-  $(id).oninput = event => {
+  $(id).oninput = $(id).onchange = event => {
     settings[key] = convert(event.target.value);
+    if (showOriginal) setOriginal(false, false);
     updateSettings();
   };
 });
 
-function setOriginal(value) {
+function setOriginal(value, repaint = true) {
   showOriginal = value;
   $('original').setAttribute('aria-pressed', String(showOriginal));
   $('original').textContent = showOriginal ? 'View film' : 'View original';
-  renderPreview();
+  if (repaint) renderPreview();
 }
 $('original').onclick = () => setOriginal(!showOriginal);
 $('grid').onclick = () => {
@@ -316,9 +360,10 @@ $('reset').onclick = () => {
 };
 
 $('shoot').onclick = async () => {
-  if (capturing || !source) return;
+  if (capturing || !source || !previewReady) return;
   capturing = true;
   updateCaptureButton();
+  status('Preparing your full-resolution JPEG…');
   const options = { ...settings };
   try {
     const frame = engine.frames[options.frame];
@@ -337,13 +382,14 @@ $('shoot').onclick = async () => {
     $('capture-info').textContent = stock.name + ' · ' + frame.width + ' × ' + frame.height;
     $('save').href = exportURL;
     $('save').download = name;
+    $('open-jpeg').href = exportURL;
     $('result').hidden = false;
     try {
       $('share').hidden = !(exportFile && navigator.share && navigator.canShare?.({ files: [exportFile] }));
     } catch {
       $('share').hidden = true;
     }
-    status('Frame captured. Save JPEG or share your photo.');
+    status('Frame captured. Save JPEG, open the image, or share if supported.');
     $('result').scrollIntoView({ block: 'nearest' });
   } catch {
     status('Could not capture this frame. Please try again.', true);
@@ -354,17 +400,36 @@ $('shoot').onclick = async () => {
 };
 
 $('share').onclick = async () => {
-  if (!exportFile) return;
+  if (!exportFile || typeof navigator.share !== 'function') {
+    status('Sharing is unavailable in this browser. Use Save JPEG or Open JPEG.', true);
+    return;
+  }
   try {
     await navigator.share({ files: [exportFile] });
   } catch (error) {
-    if (error.name !== 'AbortError') status('Sharing is unavailable. Use Save JPEG.', true);
+    if (error.name !== 'AbortError') status('Sharing is unavailable. Use Save JPEG or Open JPEG.', true);
   }
 };
 
-$('guide').onclick = () => $('help').showModal();
+$('guide').onclick = () => {
+  const help = $('help');
+  if (typeof help.showModal === 'function') {
+    if (!help.open) help.showModal();
+  } else {
+    help.setAttribute('open', '');
+    help.scrollIntoView({ block: 'nearest' });
+  }
+};
+$('close-help').onclick = () => {
+  const help = $('help');
+  if (typeof help.close === 'function') help.close();
+  else help.removeAttribute('open');
+};
 window.addEventListener('resize', updateGrid);
 if (typeof ResizeObserver === 'function') new ResizeObserver(updateGrid).observe(view);
 window.addEventListener('pagehide', stopCamera);
 updateSettings();
-status('Start camera, use Device camera, or import a photo.');
+status(window.top && window.top !== window
+  ? 'If camera or import is blocked in this preview, use Open in browser.'
+  : 'Start camera, use Device camera, or import a photo.');
+$('status').dataset.ready = 'true';

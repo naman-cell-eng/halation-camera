@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 — 2026-12-22
+
+- Replaced invisible file-input overlays with visible native pickers, with drag-and-drop and clipboard paste as desktop alternatives.
+- Added a direct-browser link, sample reset, startup and camera-restriction feedback, plus an open-JPEG fallback.
+- Reduced live preview workload without changing full-resolution exports, and made film selection restore the graded preview.
+- Added regression checks for permission policy, unsupported sharing, alternate imports and change-event handling.
+
 ## 1.0.0 — 2026-12-22
 
 First documented product release.

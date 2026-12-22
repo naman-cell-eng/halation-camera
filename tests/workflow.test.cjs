@@ -6,7 +6,7 @@ const path = require('node:path');
 const engine = require('../dist/film.js');
 const source = fs.readFileSync(path.join(__dirname, '../dist/app.js'), 'utf8');
 
-function makeStudio() {
+function makeStudio(options = {}) {
   const elements = new Map();
   const rendered = [];
   const captures = [];
@@ -94,7 +94,7 @@ function makeStudio() {
   };
   const context = {
     window, navigator, Image: FakeImage, File, Blob, URL, console,
-    document: { getElementById: get, createElement: tag => tag === 'canvas' ? new Canvas() : new Element() },
+    document: { getElementById: get, createElement: tag => tag === 'canvas' ? new Canvas() : new Element(), permissionsPolicy: options.permissionsPolicy },
     requestAnimationFrame: () => ++nextFrame, cancelAnimationFrame() {},
   };
   vm.runInNewContext(source, context);
@@ -179,4 +179,54 @@ test('cancelled camera requests stop late streams and leave still available', as
   assert.equal(app.stoppedTracks(), 1);
   assert.equal(app.get('camera').textContent, 'Start camera');
   assert.equal(app.get('mode').textContent, 'Sample frame');
+});
+
+
+test('embedded or unsupported camera produces actionable feedback and preserves capture', async () => {
+  const app = makeStudio({permissionsPolicy: {allowsFeature: () => false}});
+  await app.wait();
+  let requested = false;
+  app.navigator.mediaDevices.getUserMedia = async () => { requested = true; };
+  app.get('camera').onclick();
+  assert.equal(requested, false);
+  assert.match(app.get('status').textContent, /Open Halation directly/);
+  assert.equal(app.get('shoot').disabled, false);
+  await app.get('native-camera').onchange(photo('camera.jpg'));
+  assert.equal(app.get('mode').textContent, 'Imported photo');
+  assert.equal(app.get('status').dataset.ready, 'true');
+});
+
+test('no share API leaves both download and open-image export available', async () => {
+  const app = makeStudio();
+  await app.wait();
+  delete app.navigator.share;
+  delete app.navigator.canShare;
+  await app.get('shoot').onclick();
+  assert.equal(app.get('share').hidden, true);
+  assert.match(app.get('open-jpeg').href, /^blob:/);
+  assert.equal(app.get('open-jpeg').href, app.get('save').href);
+});
+
+test('photo drop, clipboard paste, and sample fallback all select a valid source', async () => {
+  const app = makeStudio();
+  await app.wait();
+  const file = photo().target.files[0];
+  await app.get('stage').ondrop({ preventDefault() {}, dataTransfer: {files: [file]} });
+  assert.equal(app.get('mode').textContent, 'Imported photo');
+  app.get('sample-button').onclick();
+  assert.equal(app.get('mode').textContent, 'Sample frame');
+  await app.windowEvents.paste({ preventDefault() {}, clipboardData: { files: [file] } });
+  assert.equal(app.get('mode').textContent, 'Imported photo');
+});
+
+test('editing a film or selector returns to graded preview, including change-only browsers', async () => {
+  const app = makeStudio();
+  await app.wait();
+  app.get('original').onclick();
+  app.get('films').children[0].onclick();
+  assert.equal(app.get('original').attributes['aria-pressed'], 'false');
+  app.get('original').onclick();
+  app.get('ratio').onchange({ target: {value: 'square'} });
+  assert.equal(app.get('original').attributes['aria-pressed'], 'false');
+  assert.equal(app.get('size').textContent, '1080 × 1080');
 });

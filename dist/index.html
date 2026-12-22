@@ -9,9 +9,18 @@
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=3">
-  <script defer src="film.js?v=3"></script>
-  <script defer src="app.js?v=3"></script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var status = document.getElementById('status');
+      if (status && !status.dataset.ready) {
+        status.textContent = 'Camera studio could not start. Open in Chrome or Safari, then reload.';
+        status.dataset.error = 'true';
+      }
+    });
+  </script>
+  <script defer src="film.js?v=4"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <header class="site-header">
@@ -39,13 +48,20 @@
         </div>
         <div class="source-controls">
           <button type="button" class="source-primary" id="camera">Start camera</button>
-          <label class="file-button">Import photo<input type="file" id="file" accept="image/*" aria-label="Import photo"></label>
-          <label class="file-button">Device camera<input type="file" id="native-camera" accept="image/*" capture="environment" aria-label="Take photo with device camera"></label>
           <button type="button" id="flip" hidden>Switch camera</button>
           <button type="button" id="grid" aria-pressed="false">Grid</button>
         </div>
+        <div class="photo-pickers">
+          <label for="file">Import photo<input type="file" id="file" accept="image/*"></label>
+          <label for="native-camera">Device camera<input type="file" id="native-camera" accept="image/*" capture="environment"></label>
+        </div>
         <video id="video" muted playsinline autoplay aria-hidden="true"></video>
         <p class="status" role="status" id="status">Loading camera controls…</p>
+        <div class="browser-help">
+          <a href="./" target="_blank" rel="noopener">Open in browser</a>
+          <button type="button" class="quiet" id="sample-button">Use sample photo</button>
+          <span>Desktop: drop or paste a photo into the studio.</span>
+        </div>
 
         <section id="result" class="result" hidden aria-labelledby="result-title">
           <img id="capture-preview" alt="Your latest captured photo">
@@ -54,8 +70,10 @@
             <p id="capture-info"></p>
             <div class="result-actions">
               <a class="button" id="save" download="halation.jpg">Save JPEG</a>
+              <a class="button secondary" id="open-jpeg" target="_blank" rel="noopener">Open JPEG</a>
               <button type="button" id="share" hidden>Share photo</button>
             </div>
+            <p id="save-help">If download is unavailable, open the JPEG and use your browser’s save-image command.</p>
           </div>
         </section>
       </section>
@@ -102,14 +120,14 @@
   <dialog id="help">
     <h2>Get the shot</h2>
     <ol>
-      <li>Start your live camera and allow permission, use the device camera, or import a photo.</li>
+      <li>Start your live camera and allow permission, use the visible Device camera file picker, or import a photo. On desktop, drop a photo into the viewfinder or paste one from your clipboard.</li>
       <li>Choose a film, camera profile and digital lens crop. Adjust exposure, grain and vignette.</li>
       <li>Select your export frame. View original lets you compare the cropped image before grading.</li>
       <li>Capture the frame, save the JPEG and open it in Instagram, or share it using your device's share sheet.</li>
     </ol>
     <h3>Camera or import not opening?</h3>
-    <p>Open Halation in Chrome, Safari, Edge or Firefox directly. Allow camera access when prompted. If live camera access is unavailable, use Device camera or Import photo. JPEG and PNG are the most widely supported image formats.</p>
-    <form method="dialog"><button type="submit" class="source-primary">Got it</button></form>
+    <p>Use your full Chrome, Safari, Edge or Firefox browser, not an embedded app preview. Allow camera access when prompted. If live camera access is unavailable, use Device camera or Import photo. JPEG and PNG are the most widely supported image formats. If saving fails, use Open JPEG and your browser’s save-image command.</p>
+    <button type="button" class="source-primary" id="close-help">Got it</button>
   </dialog>
 </body>
 </html>

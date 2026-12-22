@@ -35,7 +35,7 @@ Use a valid HTTPS origin when testing media capture from a different device. Loc
 
 ## Image rendering
 
-The preview uses a canvas whose longest side is 640 pixels. A lower-resolution preview keeps interaction responsive. On capable devices, live rendering is limited to roughly 30 frames per second and skips unchanged video frames. The capture creates a separate canvas with the exact selected export resolution.
+The preview uses a canvas whose longest side is 640 pixels for still images and 480 pixels for live camera frames. A lower-resolution preview keeps interaction responsive. On capable devices, live rendering is limited to roughly 15 frames per second and skips unchanged video frames. The capture creates a separate canvas with the exact selected export resolution.
 
 Center cropping and digital zoom happen before grading. The pixel pipeline calculates luminance for saturation and monochrome, applies per-channel lookup tables for exposure, gain, contrast and lift, and adds a deterministic noise pattern and radial vignette. Transparency is composited over a dark background for JPEG export. Grain is pixel-resolution dependent, so preview and output share the same parameterization but are sampled at different sizes.
 
@@ -47,7 +47,8 @@ Changes to the engine apply to previews and export together. Film shelf thumbnai
 - A monotonically increasing operation number invalidates stale camera and image-load requests. Any late camera stream is stopped if the operation no longer matches.
 - Only the active live stream and current imported image are used. Camera switches release the previous stream first. The app stops live tracks on pagehide, and returns to the latest still image when appropriate.
 - Current images and captures are ephemeral. Temporary object URLs are released when the associated image or capture is replaced. The browser frees page-local objects on unload.
-- The share action is shown only if the Web Share API reports support for sharing the JPEG file.
+- The share action is shown only if the Web Share API reports support for sharing the JPEG file. An Open JPEG link and a download link are both provided regardless of share support.
+- File inputs remain visible and native; drag-and-drop and paste feed the same local image loader. Supported permissions-policy introspection detects camera restrictions before requesting access.
 - Image source and film settings are deliberately separate so a permission error or unsupported image can leave the previous still usable.
 
 ## Automated checks
@@ -70,7 +71,7 @@ Run these checks on your intended release devices before broader distribution. R
 | --- | --- |
 | Load on desktop and narrow mobile screen | Sample appears, no horizontally overflowing page, controls remain reachable |
 | Start camera and allow permissions | Live feed begins with chosen film; stop releases the camera |
-| Deny permission | Explicit status with alternatives, and the app remains usable |
+| Deny permission or use a camera-blocking embed | Explicit status with alternatives, and the app remains usable |
 | Cancel while camera permission is pending | Late camera tracks are stopped and a second request can be made |
 | Switch camera while live (two-camera device) | Opposite facing camera requested; quality depends on browser hardware support |
 | Import a JPEG, PNG, then an invalid file | Valid images appear, invalid image produces a recoverable error |
@@ -78,7 +79,7 @@ Run these checks on your intended release devices before broader distribution. R
 | Change film, camera profile, crop, EV, grain and vignette | The live preview updates without camera restart |
 | Toggle original, grid and reset | Comparison, guides and default settings behave as expected |
 | Capture each export preset | Latest preview appears, image dimensions match the selected preset |
-| Save JPEG, then share where available | JPEG opens successfully and can be imported into Instagram |
+| Save JPEG, Open JPEG, then share where available | JPEG opens successfully and can be imported into Instagram |
 | Navigate away while camera is live | Browser camera indicator turns off |
 
 ## Deployment and version control

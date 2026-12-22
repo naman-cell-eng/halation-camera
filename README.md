@@ -16,7 +16,7 @@ Halation lets you see a film-inspired look before you capture or export an image
 | Camera profiles and lens crops | Classic, Soft matte and Vivid contrast, with 1×, 1.45× and 2× centered digital cropping |
 | Image adjustments | Exposure from −2 to +2 EV, grain and vignette, with an in-viewfinder original comparison |
 | Framing | Composition grid and presets for square, portrait, landscape and vertical exports |
-| Capture and export | JPEG preview, download and file sharing when supported by the browser |
+| Capture and export | JPEG preview, download, open-image fallback and file sharing when supported by the browser |
 | Privacy | Image processing runs in the browser, with no app-side photo uploads or account database |
 
 ## Quick start
@@ -25,9 +25,9 @@ Halation lets you see a film-inspired look before you capture or export an image
 2. Choose **Start camera**, **Device camera**, or **Import photo**.
 3. Select a film and tune the camera profile, crop, exposure and texture.
 4. Select the export frame and tap **Capture frame**.
-5. Tap **Save JPEG** or **Share photo**, then select the resulting image in Instagram.
+5. Tap **Save JPEG**, **Open JPEG** if download is blocked, or **Share photo** when supported; then select the resulting image in Instagram.
 
-The camera permission prompt and file picker belong to the browser or operating system. If a control is unavailable in an embedded browser, open the app directly in your browser. See the [troubleshooting guide](docs/USER_GUIDE.md#troubleshooting).
+The camera permission prompt and file picker belong to the browser or operating system. Use the visible native file pickers, or drop/paste an image on desktop. If a control is unavailable in an embedded browser, open the app directly in your browser. See the [troubleshooting guide](docs/USER_GUIDE.md#troubleshooting).
 
 ## Instagram export sizes
 

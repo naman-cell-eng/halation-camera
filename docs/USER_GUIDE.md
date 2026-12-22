@@ -14,6 +14,8 @@ Open the [live app](https://halation-pocket-darkroom.nicedaffodil16.chatgpt.site
 | Import photo | Open an existing JPEG, PNG or other image that your browser can decode. |
 | Switch camera | Request the opposite facing camera during live shooting. The actual lens depends on available hardware and browser behavior. |
 
+Use the visible file pickers under the live camera controls. Desktop users can also drop a photo into the viewfinder or paste a copied image. **Use sample photo** restores the demo without requiring camera or gallery access.
+
 ## Build your look
 
 ### Film shelf
@@ -48,7 +50,7 @@ Use **Exposure** to change brightness by up to two exposure values in either dir
 1. Compose your picture and choose the desired frame.
 2. Tap **Capture frame** to render the full-sized JPEG. A preview and its resolution appear beneath the viewfinder.
 3. Tap **Save JPEG**. The browser may save to Files, Downloads or another location.
-4. When **Share photo** is available, tap it to open the system share sheet and choose an app. Availability depends on your device.
+4. If downloading fails, tap **Open JPEG** and use your browser’s save-image command. When **Share photo** is available, tap it to open the system share sheet and choose an app. Availability depends on your device.
 5. In Instagram, create a post or Story and select the saved photo. You can still apply Instagram's own cropping and compression.
 
 Halation keeps only the latest capture in the page. Keep any shots you want by saving them before capturing again or closing the page.
@@ -64,8 +66,9 @@ On a supported mobile browser, use its menu and look for **Add to Home Screen** 
 | Start camera says access denied or restricted | Open the app in a standalone browser, open the site's permission settings, allow Camera and try again. Camera access can be restricted inside an embedded view. |
 | No camera detected / camera busy | Confirm that your device has a working webcam, close another app using the camera and retry. Use Device camera or Import photo as a fallback. |
 | Device camera opens a photo picker | Some browsers ignore the capture hint. Select a photo there, or use Start camera if the browser supports it. |
+| Import picker does not open | Open the live app directly in Chrome or Safari instead of an in-app browser. On desktop, drop a photo into the viewfinder or paste a copied image. |
 | Import fails | Try a JPEG or PNG saved on your device. RAW files and some HEIC photos may require OS or app conversion first. |
-| Share button absent | Save the JPEG using the download button and upload or share it from your device manually. |
+| Share button absent | Save the JPEG using the download button and upload or share it from your device manually. If download fails, use Open JPEG and save the displayed image. |
 | Film preview looks different from the saved picture | Preview and export share the same color and crop pipeline. Texture is applied at each resolution, and the device display or Instagram may introduce additional color or compression differences. |
 | Page does not open | Confirm the internet connection and sign in with the authorized account. The hosted Site is private. |
 
