@@ -128,3 +128,21 @@ dialog form button { width: 100%; }
   .source-controls button { font-size: .875rem; padding: 9px 8px; }
 }
 @media (max-width: 400px) { .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stock { flex-direction: row; align-items: center; } .stock canvas { width: 40%; } .stock small { display: none; } .controls { padding: 12px; } }
+
+/* Final usability pass: compact viewfinder capture and clear export metadata. */
+.frame-info { display: flex; flex-direction: column; text-align: right; gap: 2px; }
+#source-size { color: #aab5a3; font-size: .72rem; }
+.quick-shutter { background: var(--accent); border-color: #a9d34f; color: var(--dark); }
+.quick-shutter:hover { background: #c7ed67; }
+.result > div { flex: 1; min-width: 0; }
+.result-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.result-header button { min-height: 36px; font-size: .82rem; padding: 4px 8px; }
+.stock b { font-size: .85rem; }
+.stock small { font-size: .76rem; }
+.view-control { min-height: 44px; }
+@media (max-width: 440px) {
+  .result { align-items: flex-start; }
+  .result img { width: 72px; }
+  .result-actions .button, .result-actions button { padding: .55rem .65rem; font-size: .86rem; }
+  .rail { padding-inline: 10px; }
+}

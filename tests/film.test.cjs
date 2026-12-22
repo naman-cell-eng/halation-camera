@@ -70,3 +70,10 @@ test('exposure, grain and vignette affect pixels predictably', () => {
   assert.deepEqual(first, repeat);
   assert.ok(new Set([first[0], first[4], first[8], first[12]]).size > 1);
 });
+
+
+test('saved settings are constrained to valid film, body, frame and numeric ranges', () => {
+  const actual = film.normalizeSettings({stock: 'invalid', body: '__proto__', frame: 'toString', zoom: 0, exposure: 3, grain: -9, vignette: 46.7});
+  assert.deepEqual(actual, {...film.defaults, exposure: 2, grain: 0, vignette: 47});
+  assert.deepEqual(film.normalizeSettings(null), film.defaults);
+});

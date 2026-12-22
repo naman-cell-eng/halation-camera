@@ -6,7 +6,15 @@ const video = $('video');
 const view = $('view');
 const preview = view.getContext('2d', { willReadFrequently: true });
 const sample = new Image();
-const settings = { ...engine.defaults };
+const preferenceKey = 'halation-settings-v1';
+function readPreferences() {
+  try { return engine.normalizeSettings(JSON.parse(window.localStorage.getItem(preferenceKey))); }
+  catch { return { ...engine.defaults }; }
+}
+const settings = readPreferences();
+function savePreferences() {
+  try { window.localStorage.setItem(preferenceKey, JSON.stringify(settings)); } catch { /* Storage may be disabled. */ }
+}
 
 let source = null;
 let still = null;
@@ -61,15 +69,27 @@ function updateGrid() {
 
 function updateCaptureButton() {
   const dimensions = sourceDimensions(source);
-  $('shoot').disabled = capturing || !previewReady || !dimensions.width || !dimensions.height;
-  $('shoot').title = capturing ? 'Preparing JPEG' : $('shoot').disabled ? 'Start the camera or import a photo first' : 'Capture and export the current photo';
+  const unavailable = capturing || !previewReady || !dimensions.width || !dimensions.height;
+  const hint = capturing ? 'Preparing JPEG' : unavailable ? 'Start the camera or import a photo first' : 'Capture and export the current photo';
+  for (const button of [$('shoot'), $('quick-shoot')]) {
+    button.disabled = unavailable;
+    button.title = hint;
+    button.setAttribute('aria-busy', String(capturing));
+  }
+  $('shoot-label').textContent = capturing ? 'Preparing JPEG…' : 'Capture frame';
+  $('quick-shoot').textContent = capturing ? 'Preparing…' : 'Capture';
 }
 
 function renderPreview() {
   if (!source) return;
   try {
     previewReady = render(preview, source, settings, showOriginal);
-    if (previewReady) $('empty-preview').hidden = true;
+    if (previewReady) {
+      $('empty-preview').hidden = true;
+      const {width, height} = sourceDimensions(source);
+      const label = width + ' × ' + height + ' source';
+      if ($('source-size').textContent !== label) $('source-size').textContent = label;
+    }
   } catch {
     previewReady = false;
     status('Could not display this image. Try another JPEG or PNG.', true);
@@ -103,6 +123,7 @@ function selectSource(item, label) {
   $('mode').textContent = label;
   $('empty-preview').hidden = Boolean(sourceDimensions(item).width);
   $('empty-preview').textContent = 'Start camera or import a photo';
+  $('source-size').textContent = 'Source not ready';
   updateCaptureButton();
   updateSettings();
 }
@@ -278,6 +299,9 @@ $('sample-button').onclick = () => {
     return;
   }
   stopCamera();
+  if (stillURL) URL.revokeObjectURL(stillURL);
+  still = null;
+  stillURL = null;
   selectSource(sample, 'Sample frame');
   status('Sample loaded. Choose a film and capture a frame.');
 };
@@ -299,6 +323,7 @@ for (const stock of engine.stocks) {
   button.append(thumbnail, title, note);
   button.onclick = () => {
     settings.stock = stock.id;
+    savePreferences();
     if (showOriginal) setOriginal(false, false);
     updateSettings();
   };
@@ -330,10 +355,15 @@ const controls = {
   vignette: ['vignette', Number],
 };
 Object.entries(controls).forEach(([id, [key, convert]]) => {
-  $(id).oninput = $(id).onchange = event => {
+  $(id).value = settings[key];
+  $(id).oninput = event => {
     settings[key] = convert(event.target.value);
     if (showOriginal) setOriginal(false, false);
     updateSettings();
+  };
+  $(id).onchange = event => {
+    $(id).oninput(event);
+    savePreferences();
   };
 });
 
@@ -353,13 +383,14 @@ $('grid').onclick = () => {
 
 $('reset').onclick = () => {
   Object.assign(settings, engine.defaults);
+  savePreferences();
   Object.entries(controls).forEach(([id, [key]]) => { $(id).value = settings[key]; });
   setOriginal(false);
   updateSettings();
   status('Film and settings reset.');
 };
 
-$('shoot').onclick = async () => {
+$('quick-shoot').onclick = $('shoot').onclick = async () => {
   if (capturing || !source || !previewReady) return;
   capturing = true;
   updateCaptureButton();
@@ -379,7 +410,8 @@ $('shoot').onclick = async () => {
     exportURL = URL.createObjectURL(blob);
     exportFile = typeof File === 'function' ? new File([blob], name, { type: 'image/jpeg' }) : null;
     $('capture-preview').src = exportURL;
-    $('capture-info').textContent = stock.name + ' · ' + frame.width + ' × ' + frame.height;
+    const size = blob.size >= 1048576 ? (blob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(blob.size / 1024)) + ' KB';
+    $('capture-info').textContent = stock.name + ' · ' + frame.width + ' × ' + frame.height + ' · ' + size;
     $('save').href = exportURL;
     $('save').download = name;
     $('open-jpeg').href = exportURL;
@@ -397,6 +429,17 @@ $('shoot').onclick = async () => {
     capturing = false;
     updateCaptureButton();
   }
+};
+
+$('discard').onclick = () => {
+  if (exportURL) URL.revokeObjectURL(exportURL);
+  exportURL = null;
+  exportFile = null;
+  $('capture-preview').removeAttribute('src');
+  $('save').removeAttribute('href');
+  $('open-jpeg').removeAttribute('href');
+  $('result').hidden = true;
+  status('Capture discarded from the studio. Previously downloaded files are unchanged.');
 };
 
 $('share').onclick = async () => {

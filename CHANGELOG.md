@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 — 2026-12-23
+
+- Added a dependency-free Python launcher with a Windows double-click entry point, correct asset path resolution and local-only listening.
+- Added quick capture by the viewfinder, visible capture progress, source resolution and JPEG file size.
+- Added local editing-preference restoration, safe validation and reset; no photos are saved to browser storage.
+- Added a discard action and made the sample-photo action release the imported photo.
+- Refined film-label readability, touch targets, export layout and help accessibility.
+- Expanded Windows Downloads setup, update and error-recovery documentation.
+- Extended automated coverage for settings, capture/discard and the local launcher.
+
 ## 1.0.1 — 2026-12-22
 
 - Replaced invisible file-input overlays with visible native pickers, with drag-and-drop and clipboard paste as desktop alternatives.

@@ -31,6 +31,22 @@
     exposure: 0, grain: 18, vignette: 12,
   });
 
+  // Restore only recognized settings; never trust arbitrary persisted values.
+  function normalizeSettings(value) {
+    const result = { ...defaults };
+    if (!value || typeof value !== 'object') return result;
+    if (stocks.some(stock => stock.id === value.stock)) result.stock = value.stock;
+    if (typeof value.body === 'string' && Object.prototype.hasOwnProperty.call(bodies, value.body)) result.body = value.body;
+    if (typeof value.frame === 'string' && Object.prototype.hasOwnProperty.call(frames, value.frame)) result.frame = value.frame;
+    if ([1, 1.45, 2].includes(value.zoom)) result.zoom = value.zoom;
+    for (const [key, min, max, step] of [['exposure', -2, 2, .1], ['grain', 0, 100, 1], ['vignette', 0, 100, 1]]) {
+      if (typeof value[key] === 'number' && Number.isFinite(value[key])) {
+        result[key] = Number((Math.round(Math.max(min, Math.min(max, value[key])) / step) * step).toFixed(1));
+      }
+    }
+    return result;
+  }
+
   function crop(sourceWidth, sourceHeight, width, height, zoom = 1) {
     if (![sourceWidth, sourceHeight, width, height, zoom].every(n => Number.isFinite(n) && n > 0) || zoom < 1) {
       throw new RangeError('Dimensions must be positive and zoom must be at least 1.');
@@ -85,7 +101,7 @@
     return pixels;
   }
 
-  const engine = { stocks, bodies, frames, defaults, crop, grade };
+  const engine = { stocks, bodies, frames, defaults, normalizeSettings, crop, grade };
   if (typeof module === 'object' && module.exports) module.exports = engine;
   else root.HalationFilm = engine;
 })(typeof window === 'object' ? window : globalThis);

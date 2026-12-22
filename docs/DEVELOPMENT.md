@@ -26,10 +26,10 @@ flowchart TD
 Clone the private repo and run the local server from its root:
 
 ```bash
-python3 -m http.server 8000 --directory dist
+python3 launch.py
 ```
 
-Open [http://localhost:8000](http://localhost:8000). Source changes are served directly. The runtime works without npm or a bundler.
+Open [http://localhost:8000](http://localhost:8000). Use `python launch.py` on Windows or double-click `launch.bat`. The launcher uses Python’s standard library, resolves assets relative to its own location, binds to loopback, and opens the browser. Source changes are served directly; refresh after pulling updates. The runtime works without npm or a bundler.
 
 Use a valid HTTPS origin when testing media capture from a different device. Localhost is suitable for testing on the same device. Do not change the host's access policy simply to test camera behavior.
 
@@ -46,7 +46,9 @@ Changes to the engine apply to previews and export together. Film shelf thumbnai
 - Live streams request video only. No microphone permission is needed.
 - A monotonically increasing operation number invalidates stale camera and image-load requests. Any late camera stream is stopped if the operation no longer matches.
 - Only the active live stream and current imported image are used. Camera switches release the previous stream first. The app stops live tracks on pagehide, and returns to the latest still image when appropriate.
-- Current images and captures are ephemeral. Temporary object URLs are released when the associated image or capture is replaced. The browser frees page-local objects on unload.
+- Current images and captures are ephemeral. Discard revokes the capture object URL; Use sample photo revokes the imported image URL. No image data is persisted.
+- The engine validates stored editing preferences against known film/body/frame IDs and numeric ranges. Storage failures are nonfatal. Reset writes default settings.
+- Temporary object URLs are released when the associated image or capture is replaced. The browser frees page-local objects on unload.
 - The share action is shown only if the Web Share API reports support for sharing the JPEG file. An Open JPEG link and a download link are both provided regardless of share support.
 - File inputs remain visible and native; drag-and-drop and paste feed the same local image loader. Supported permissions-policy introspection detects camera restrictions before requesting access.
 - Image source and film settings are deliberately separate so a permission error or unsupported image can leave the previous still usable.
@@ -59,9 +61,10 @@ From the repo root with Node.js 20+:
 node --check dist/film.js
 node --check dist/app.js
 node --test tests/*.test.cjs
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
-The film engine tests actual pixel transformations and crop math. The workflow tests use a simulated DOM, camera, file opener and canvas encoder to exercise event handlers, state transitions and export dimensions. They do not simulate a real operating system photo picker or actual optical hardware.
+The film engine tests actual pixel transformations and crop math. The workflow tests use a simulated DOM, camera, file opener and canvas encoder to exercise event handlers, state transitions and export dimensions. They do not simulate a real operating system photo picker or actual optical hardware. Python tests verify launcher path resolution, loopback binding configuration, port-error handling and argument validation.
 
 ## Manual device checklist
 
@@ -80,6 +83,9 @@ Run these checks on your intended release devices before broader distribution. R
 | Toggle original, grid and reset | Comparison, guides and default settings behave as expected |
 | Capture each export preset | Latest preview appears, image dimensions match the selected preset |
 | Save JPEG, Open JPEG, then share where available | JPEG opens successfully and can be imported into Instagram |
+| Change film and frame, refresh, then reset | Preferences return after refresh; reset restores defaults; photos are not restored |
+| Capture using either shutter, then discard | Both shutters export the same frame; discard clears only the in-page capture |
+| Launch from cloned Windows directory | Browser opens and serves the studio without a manual dist path |
 | Navigate away while camera is live | Browser camera indicator turns off |
 
 ## Deployment and version control

@@ -4,6 +4,10 @@
 
 Open the [live app](https://halation-pocket-darkroom.nicedaffodil16.chatgpt.site) in a regular browser on your phone or laptop. Sign in to the owning ChatGPT account if prompted. You can try all film looks with the included sample immediately.
 
+### Windows laptop
+
+In the cloned folder, double-click `launch.bat`, or run `python launch.py` in PowerShell. Open the displayed local URL and keep the terminal running. Use the hosted HTTPS app on a phone. See [README setup](../README.md#run-locally) for the full commands.
+
 ## Choose an image source
 
 | Control | Use it for |
@@ -14,7 +18,7 @@ Open the [live app](https://halation-pocket-darkroom.nicedaffodil16.chatgpt.site
 | Import photo | Open an existing JPEG, PNG or other image that your browser can decode. |
 | Switch camera | Request the opposite facing camera during live shooting. The actual lens depends on available hardware and browser behavior. |
 
-Use the visible file pickers under the live camera controls. Desktop users can also drop a photo into the viewfinder or paste a copied image. **Use sample photo** restores the demo without requiring camera or gallery access.
+Use the visible file pickers under the live camera controls. Desktop users can also drop a photo into the viewfinder or paste a copied image. **Use sample photo** restores the demo and releases the previously imported photo without requiring camera or gallery access.
 
 ## Build your look
 
@@ -37,7 +41,7 @@ Film names and visual presets are original. The numbers are creative film names 
 
 Choose **Classic** for the default tonal curve, **Soft matte** for a softer shadow response, or **Vivid contrast** for deeper tones. Wide (1×), Normal (1.45×) and Portrait (2×) crop the current source. Cropping can reduce available detail, especially with low-resolution sources.
 
-Use **Exposure** to change brightness by up to two exposure values in either direction. **Grain** adds a stable monochromatic noise pattern, and **Vignette** subtly darkens the edges. These settings affect the rendered image only. Use **Reset** to restore the initial film and adjustments.
+Use **Exposure** to change brightness by up to two exposure values in either direction. **Grain** adds a stable monochromatic noise pattern, and **Vignette** subtly darkens the edges. These settings affect the rendered image only. The last film and editing settings are remembered on this browser when local storage is available. Use **Reset** to restore and save the initial film and adjustments.
 
 ### Composition
 
@@ -48,12 +52,12 @@ Use **Exposure** to change brightness by up to two exposure values in either dir
 ## Capture and share
 
 1. Compose your picture and choose the desired frame.
-2. Tap **Capture frame** to render the full-sized JPEG. A preview and its resolution appear beneath the viewfinder.
+2. Tap **Capture** under the viewfinder or **Capture frame** in the controls to render the full-sized JPEG. A preview, resolution and file size appear beneath the viewfinder. Source resolution is also shown in the viewfinder, separately from export resolution.
 3. Tap **Save JPEG**. The browser may save to Files, Downloads or another location.
 4. If downloading fails, tap **Open JPEG** and use your browser’s save-image command. When **Share photo** is available, tap it to open the system share sheet and choose an app. Availability depends on your device.
 5. In Instagram, create a post or Story and select the saved photo. You can still apply Instagram's own cropping and compression.
 
-Halation keeps only the latest capture in the page. Keep any shots you want by saving them before capturing again or closing the page.
+Halation keeps only the latest capture in the page. **Discard** clears it from the studio but does not remove any file already downloaded. Keep any shots you want by saving them before capturing again or closing the page.
 
 ## Add to your home screen
 
@@ -70,6 +74,8 @@ On a supported mobile browser, use its menu and look for **Add to Home Screen** 
 | Import fails | Try a JPEG or PNG saved on your device. RAW files and some HEIC photos may require OS or app conversion first. |
 | Share button absent | Save the JPEG using the download button and upload or share it from your device manually. If download fails, use Open JPEG and save the displayed image. |
 | Film preview looks different from the saved picture | Preview and export share the same color and crop pipeline. Texture is applied at each resolution, and the device display or Instagram may introduce additional color or compression differences. |
+| Local app returns 404 | Use `python launch.py` from the cloned `halation-camera` folder or double-click `launch.bat`. Confirm that `dist/index.html` exists. |
+| Local port is in use | Stop the other server or run `python launch.py --port 8001` and open the displayed URL. |
 | Page does not open | Confirm the internet connection and sign in with the authorized account. The hosted Site is private. |
 
 ## Photo quality
@@ -78,4 +84,4 @@ Film profiles change tone, color, grain and framing. Shoot with adequate light a
 
 ## Photo privacy
 
-Halation processes the images on your device and does not send your camera stream or imported photo to its app server. It uses local browser memory, and stops the live camera when you stop it or leave the page. Exporting and sharing give control of the resulting file to your device or chosen sharing destination.
+Halation processes the images on your device and does not send your camera stream or imported photo to its app server. It uses local browser memory for photos and browser local storage only for editing preferences, and stops the live camera when you stop it or leave the page. Exporting and sharing give control of the resulting file to your device or chosen sharing destination.

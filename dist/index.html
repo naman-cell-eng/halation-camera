@@ -9,7 +9,7 @@
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       var status = document.getElementById('status');
@@ -19,8 +19,8 @@
       }
     });
   </script>
-  <script defer src="film.js?v=4"></script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="film.js?v=5"></script>
+  <script defer src="app.js?v=5"></script>
 </head>
 <body>
   <header class="site-header">
@@ -43,11 +43,12 @@
           </div>
           <div class="rail">
             <span id="readout">Honey 200 · 1×</span>
-            <span id="size">1080 × 1350</span>
+            <span class="frame-info"><span id="source-size">Source not ready</span><span><span id="size">1080 × 1350</span> output</span></span>
           </div>
         </div>
         <div class="source-controls">
           <button type="button" class="source-primary" id="camera">Start camera</button>
+          <button type="button" class="quick-shutter" id="quick-shoot" disabled>Capture</button>
           <button type="button" id="flip" hidden>Switch camera</button>
           <button type="button" id="grid" aria-pressed="false">Grid</button>
         </div>
@@ -66,7 +67,7 @@
         <section id="result" class="result" hidden aria-labelledby="result-title">
           <img id="capture-preview" alt="Your latest captured photo">
           <div>
-            <h2 id="result-title">Your capture</h2>
+            <div class="result-header"><h2 id="result-title">Your capture</h2><button type="button" class="quiet" id="discard">Discard</button></div>
             <p id="capture-info"></p>
             <div class="result-actions">
               <a class="button" id="save" download="halation.jpg">Save JPEG</a>
@@ -106,24 +107,24 @@
             <input type="range" id="vignette" min="0" max="100" step="1" value="12">
           </div>
         </div>
-        <button type="button" class="shutter" id="shoot" disabled><span class="shutter-icon" aria-hidden="true"></span><span>Capture frame</span></button>
-        <p class="privacy">Photos are processed on your device. Save or share when you're ready.</p>
+        <button type="button" class="shutter" id="shoot" disabled><span class="shutter-icon" aria-hidden="true"></span><span id="shoot-label">Capture frame</span></button>
+        <p class="privacy">Photos stay on your device. Film settings are remembered in this browser.</p>
       </section>
     </div>
     <noscript><p>Halation requires JavaScript. Enable it, then reload the app.</p></noscript>
   </main>
   <footer>
-    <span>Halation Camera · Film-inspired photography</span>
+    <span>Halation Camera v1.1.0 · Film-inspired photography</span>
     <span>Sample by <a href="https://www.flickr.com/photos/danielbuechele/6061409035/">Daniel Buechele</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> · Cropped and graded</span>
   </footer>
 
-  <dialog id="help">
-    <h2>Get the shot</h2>
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">Get the shot</h2>
     <ol>
       <li>Start your live camera and allow permission, use the visible Device camera file picker, or import a photo. On desktop, drop a photo into the viewfinder or paste one from your clipboard.</li>
       <li>Choose a film, camera profile and digital lens crop. Adjust exposure, grain and vignette.</li>
       <li>Select your export frame. View original lets you compare the cropped image before grading.</li>
-      <li>Capture the frame, save the JPEG and open it in Instagram, or share it using your device's share sheet.</li>
+      <li>Capture the frame using either Capture button, save the JPEG and open it in Instagram, or share it using your device's share sheet. Discard removes the current capture from the studio.</li>
     </ol>
     <h3>Camera or import not opening?</h3>
     <p>Use your full Chrome, Safari, Edge or Firefox browser, not an embedded app preview. Allow camera access when prompted. If live camera access is unavailable, use Device camera or Import photo. JPEG and PNG are the most widely supported image formats. If saving fails, use Open JPEG and your browser’s save-image command.</p>

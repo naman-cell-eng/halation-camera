@@ -2,6 +2,8 @@
 
 **A pocket film studio for Android, iPhone and desktop browsers.**
 
+Current release: **1.1.0**
+
 [Open Halation Camera](https://halation-pocket-darkroom.nicedaffodil16.chatgpt.site) · [User guide](docs/USER_GUIDE.md) · [Developer guide](docs/DEVELOPMENT.md) · [Release notes](CHANGELOG.md)
 
 Halation lets you see a film-inspired look before you capture or export an image. Choose a film stock, camera profile, digital lens crop and exposure, add texture, and save a high-quality JPEG in an Instagram-friendly aspect ratio.
@@ -16,7 +18,8 @@ Halation lets you see a film-inspired look before you capture or export an image
 | Camera profiles and lens crops | Classic, Soft matte and Vivid contrast, with 1×, 1.45× and 2× centered digital cropping |
 | Image adjustments | Exposure from −2 to +2 EV, grain and vignette, with an in-viewfinder original comparison |
 | Framing | Composition grid and presets for square, portrait, landscape and vertical exports |
-| Capture and export | JPEG preview, download, open-image fallback and file sharing when supported by the browser |
+| Capture and export | Quick shutter, JPEG preview with size, download, open-image fallback and file sharing when supported |
+| Preferences | Remembers film and editing settings locally, never photographs |
 | Privacy | Image processing runs in the browser, with no app-side photo uploads or account database |
 
 ## Quick start
@@ -44,17 +47,55 @@ The output uses a centered crop and JPEG quality setting of 0.94. A larger outpu
 
 This project has no runtime dependencies, no build step, and no API keys.
 
-Prerequisites: Git and Python 3 (or another static HTTP server). Node.js 20+ is needed only for running tests.
+Prerequisites: Git and Python 3. Node.js 20+ is needed only for running JavaScript tests. Because the repository is private, sign in to your authorized GitHub account when Git asks.
 
-```bash
+### Windows (PowerShell) — Downloads folder
+
+First-time installation:
+
+```powershell
+cd "$HOME\Downloads"
 git clone https://github.com/naman-cell-eng/halation-camera.git
 cd halation-camera
-python3 -m http.server 8000 --directory dist
+python launch.py
 ```
 
-On Windows, replace `python3` with `py -3` if needed.
+Already cloned? Update and launch:
 
-Visit [http://localhost:8000](http://localhost:8000). For a phone or another computer, deploy the contents of `dist/` on an HTTPS host so live camera access is available. A plain HTTP LAN address generally cannot use the live camera.
+```powershell
+cd "$HOME\Downloads\halation-camera"
+git pull origin main
+python launch.py
+```
+
+You can also double-click **launch.bat** inside Downloads/halation-camera. It uses Python 3 and opens the browser for you. If `python` is not recognized, try `py -3 launch.py`.
+
+### macOS / Linux
+
+```bash
+cd ~/Downloads
+git clone https://github.com/naman-cell-eng/halation-camera.git
+cd halation-camera
+python3 launch.py
+```
+
+### Manual launch (all platforms)
+
+From the repository root:
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
+Use `python3` or `py -3` if that is how Python is installed.
+
+Visit [http://127.0.0.1:8000](http://127.0.0.1:8000). Keep the terminal open and press Ctrl+C to stop. The bundled launcher resolves the correct `dist/` directory regardless of your working directory and binds only to your local computer.
+
+If port 8000 is already occupied, stop the earlier server or run `python launch.py --port 8001`, then open [http://127.0.0.1:8001](http://127.0.0.1:8001). Add `--no-open` to skip automatic browser opening.
+
+**404 or file not found?** Check that you are in `Downloads/halation-camera` (with a hyphen), not a similarly named folder. Run `Get-ChildItem dist` in PowerShell to confirm `index.html` exists.
+
+For iPhone and Android, open the [HTTPS hosted app](https://halation-pocket-darkroom.nicedaffodil16.chatgpt.site) from your regular browser. A phone's localhost is the phone itself, and a plain HTTP LAN address generally cannot use live camera APIs.
 
 ## Testing
 
@@ -62,6 +103,7 @@ Visit [http://localhost:8000](http://localhost:8000). For a phone or another com
 node --check dist/film.js
 node --check dist/app.js
 node --test tests/*.test.cjs
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
 The automated tests cover crop geometry, color rendering, original comparison, texture, camera state, import, export and failure recovery using simulated browser interfaces. Follow the [manual device checklist](docs/DEVELOPMENT.md#manual-device-checklist) before a wider release.
@@ -76,6 +118,7 @@ The automated tests cover crop geometry, color rendering, original comparison, t
 | `dist/app.js` | Camera, file import, viewfinder, capture and share workflow |
 | `dist/manifest.webmanifest` | Home-screen metadata and icons |
 | `dist/sample.jpg` | Licensed demo photo for evaluating film looks |
+| `launch.py`, `launch.bat` | Safe local server and Windows one-click launcher |
 | `tests/` | Dependency-free regression tests |
 | `docs/` | Usage, architecture, troubleshooting and test instructions |
 | `.openai/hosting.json` | Existing private Site deployment configuration |
@@ -84,7 +127,7 @@ The automated tests cover crop geometry, color rendering, original comparison, t
 
 Halation targets modern Chrome/Edge/Firefox on Android and desktop, and Safari on iPhone and Mac. Camera, sharing, and home-screen behavior vary by browser and device. The hosted app requires internet access and the owner's sign-in. It is a browser application, with no native app-store package or offline availability promised.
 
-The app uses browser camera and file APIs, and processes pixels locally through Canvas. Imported images and the latest capture are held in memory until the page is closed or refreshed. Save your photo before leaving. Device permissions and operating-system sharing remain under your control.
+The app uses browser camera and file APIs, and processes pixels locally through Canvas. Imported images and the latest capture are held in memory until the page is closed or refreshed. Film settings are stored on the browser origin only and Reset returns them to defaults. Save your photo before leaving. Device permissions and operating-system sharing remain under your control.
 
 Read the [developer guide](docs/DEVELOPMENT.md) for design details, deployment and supported limitations.
 

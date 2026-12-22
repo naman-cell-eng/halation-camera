@@ -25,6 +25,7 @@ function makeStudio(options = {}) {
     get firstChild() { return this.children[0]; }
     append(...children) { this.children.push(...children); }
     setAttribute(name, value) { this.attributes[name] = value; }
+    removeAttribute(name) { delete this.attributes[name]; delete this[name]; }
     getBoundingClientRect() { return { width: 240, height: 300 }; }
     scrollIntoView() {}
     showModal() { this.open = true; }
@@ -89,6 +90,7 @@ function makeStudio(options = {}) {
   };
   const window = {
     isSecureContext: true,
+    localStorage: options.localStorage,
     HalationFilm: { ...engine, grade: () => {} },
     addEventListener: (event, callback) => { windowEvents[event] = callback; },
   };
@@ -229,4 +231,49 @@ test('editing a film or selector returns to graded preview, including change-onl
   app.get('ratio').onchange({ target: {value: 'square'} });
   assert.equal(app.get('original').attributes['aria-pressed'], 'false');
   assert.equal(app.get('size').textContent, '1080 × 1080');
+});
+
+
+test('preferences are restored, saved and reset; no image data enters storage', async () => {
+  const storage = { value: JSON.stringify({stock: 'silver', frame: 'story', grain: 43}), getItem() { return this.value; }, setItem(key, value) { this.value = value; } };
+  const app = makeStudio({localStorage: storage});
+  await app.wait();
+  assert.equal(app.get('ratio').value, 'story');
+  assert.equal(app.get('grain').value, 43);
+  assert.match(app.get('readout').textContent, /Silver/);
+  app.get('ratio').onchange({target: {value: 'square'}});
+  assert.equal(JSON.parse(storage.value).frame, 'square');
+  await app.get('file').onchange(photo());
+  await app.get('quick-shoot').onclick();
+  assert.equal(JSON.parse(storage.value).frame, 'square');
+  assert.deepEqual(Object.keys(JSON.parse(storage.value)).sort(), Object.keys(engine.defaults).sort());
+  app.get('reset').onclick();
+  assert.deepEqual(JSON.parse(storage.value), engine.defaults);
+});
+
+test('invalid or forbidden preference storage never prevents startup', async () => {
+  for (const storage of [{getItem: () => 'invalid json'}, {getItem: () => {throw new Error('Blocked')}, setItem: () => {throw new Error('Blocked')}}]) {
+    const app = makeStudio({localStorage: storage});
+    await app.wait();
+    assert.equal(app.get('status').dataset.ready, 'true');
+    assert.equal(app.get('ratio').value, 'portrait');
+    app.get('reset').onclick();
+    assert.equal(app.get('quick-shoot').disabled, false);
+  }
+});
+
+test('viewfinder shutter exports, reports source size, and discards the latest capture', async () => {
+  const app = makeStudio();
+  await app.wait();
+  assert.equal(app.get('quick-shoot').disabled, false);
+  assert.equal(app.get('source-size').textContent, '640 × 480 source');
+  await app.get('quick-shoot').onclick();
+  assert.equal(app.get('result').hidden, false);
+  assert.match(app.get('capture-info').textContent, /KB$/);
+  assert.equal(app.get('quick-shoot').attributes['aria-busy'], 'false');
+  app.get('discard').onclick();
+  assert.equal(app.get('result').hidden, true);
+  assert.equal(app.get('save').href, undefined);
+  await app.get('quick-shoot').onclick();
+  assert.equal(app.get('result').hidden, false);
 });
