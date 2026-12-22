@@ -1,125 +1,370 @@
 'use strict';
+
+const engine = window.HalationFilm;
 const $ = id => document.getElementById(id);
-const films = [
-  {name:'Daylight 100', note:'Clean · neutral', gains:[1,1,1], contrast:1.02, thumb:'contrast(1.02)'},
-  {name:'Honey 200', note:'Warm · mellow', gains:[1.1,1.015,.88], contrast:.95, thumb:'sepia(.3) saturate(1.2)'},
-  {name:'Tide 400', note:'Cool · crisp', gains:[.91,1.025,1.09], contrast:1.11, thumb:'saturate(.85) hue-rotate(9deg)'},
-  {name:'Silver 800', note:'Mono · bold', gains:[1,1,1], contrast:1.22, mono:true, thumb:'grayscale(1) contrast(1.22)'}
-];
-const video=$('video'), view=$('view'), sample=new Image();
-const preview=view.getContext('2d',{willReadFrequently:true});
-let film=1, source=null, stream=null, request=0, previousTime=-1, exportFile=null, exportURL=null;
-let tables, contrast, lift, frameRequest=0;
-function configure(){
-  const stock=films[film], matte=$('body').value==='1';
-  contrast=stock.contrast*(matte?.86:1);
-  lift=matte?9:0;
-  const exposure=2**Number($('exposure').value);
-  tables=stock.gains.map(gain=>Uint8ClampedArray.from({length:256},(_,v)=>((v*gain*exposure-128)*contrast+128+lift)));
-  $('ev').textContent=Number($('exposure').value)+' EV';
-  $('size').textContent='1080 × '+$('ratio').value;
-  $('readout').textContent=stock.name+' / '+$('zoom').value+'×';
-  const height=Number($('ratio').value);
-  view.width=Math.round(480*1080/height);view.height=480;
-  if(source) draw(preview);
+const video = $('video');
+const view = $('view');
+const preview = view.getContext('2d', { willReadFrequently: true });
+const sample = new Image();
+const settings = { ...engine.defaults };
+
+let source = null;
+let still = null;
+let stillURL = null;
+let stream = null;
+let facing = 'environment';
+let cameraPending = false;
+let operation = 0;
+let frameRequest = 0;
+let previousTime = -1;
+let lastRender = 0;
+let showOriginal = false;
+let capturing = false;
+let exportFile = null;
+let exportURL = null;
+
+function status(message, error = false) {
+  $('status').textContent = message;
+  $('status').dataset.error = String(error);
 }
-function draw(ctx){
-  const w=ctx.canvas.width,h=ctx.canvas.height;
-  const iw=source.videoWidth||source.naturalWidth,ih=source.videoHeight||source.naturalHeight;
-  if(!iw||!ih)return false;
-  const scale=Math.max(w/iw,h/ih)*Number($('zoom').value);
-  ctx.drawImage(source,(iw-w/scale)/2,(ih-h/scale)/2,w/scale,h/scale,0,0,w,h);
-  const frame=ctx.getImageData(0,0,w,h), pixels=frame.data;
-  const [red,green,blue]=tables, mono=films[film].mono;
-  for(let i=0;i<pixels.length;i+=4){
-    if(mono){
-      const gray=red[Math.round(.299*pixels[i]+.587*pixels[i+1]+.114*pixels[i+2])];
-      pixels[i]=pixels[i+1]=pixels[i+2]=gray;
-    }else{
-      pixels[i]=red[pixels[i]];pixels[i+1]=green[pixels[i+1]];pixels[i+2]=blue[pixels[i+2]];
-    }
+
+function sourceDimensions(item) {
+  return {
+    width: item?.videoWidth || item?.naturalWidth || 0,
+    height: item?.videoHeight || item?.naturalHeight || 0,
+  };
+}
+
+function render(ctx, item, options, original = false) {
+  const { width, height } = ctx.canvas;
+  const pixels = sourceDimensions(item);
+  if (!pixels.width || !pixels.height) return false;
+  const region = engine.crop(pixels.width, pixels.height, width, height, options.zoom);
+  ctx.fillStyle = '#101713';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(item, region.x, region.y, region.width, region.height, 0, 0, width, height);
+  if (!original) {
+    const frame = ctx.getImageData(0, 0, width, height);
+    engine.grade(frame.data, width, height, options);
+    ctx.putImageData(frame, 0, 0);
   }
-  ctx.putImageData(frame,0,0);return true;
+  return true;
 }
-function loop(){
-  if(source!==video)return;
-  if(video.readyState>=2 && previousTime!==video.currentTime){draw(preview);previousTime=video.currentTime}
-  frameRequest=requestAnimationFrame(loop);
+
+function updateGrid() {
+  const { width, height } = view.getBoundingClientRect();
+  const grid = $('grid-overlay');
+  grid.style.width = width + 'px';
+  grid.style.height = height + 'px';
 }
-function stopCamera(){
+
+function updateCaptureButton() {
+  $('shoot').disabled = capturing || !sourceDimensions(source).width;
+}
+
+function renderPreview() {
+  if (!source) return;
+  try {
+    if (render(preview, source, settings, showOriginal)) {
+      $('empty-preview').hidden = true;
+      updateCaptureButton();
+    }
+  } catch {
+    status('Could not display this image. Try another JPEG or PNG.', true);
+  }
+}
+
+function updateSettings() {
+  const stock = engine.stocks.find(item => item.id === settings.stock);
+  const frame = engine.frames[settings.frame];
+  $('readout').textContent = stock.name + ' · ' + settings.zoom + '×';
+  $('size').textContent = frame.width + ' × ' + frame.height;
+  $('ev').textContent = (settings.exposure > 0 ? '+' : '') + settings.exposure + ' EV';
+  $('grain-value').textContent = settings.grain + '%';
+  $('vignette-value').textContent = settings.vignette + '%';
+  const factor = 640 / Math.max(frame.width, frame.height);
+  const width = Math.round(frame.width * factor);
+  const height = Math.round(frame.height * factor);
+  if (view.width !== width || view.height !== height) {
+    view.width = width;
+    view.height = height;
+  }
+  [...$('films').children].forEach(button => button.setAttribute('aria-pressed', String(button.dataset.stock === settings.stock)));
+  renderPreview();
+  updateGrid();
+}
+
+function selectSource(item, label) {
+  source = item;
+  $('mode').textContent = label;
+  $('empty-preview').hidden = Boolean(sourceDimensions(item).width);
+  updateCaptureButton();
+  renderPreview();
+}
+
+function returnToStill() {
+  selectSource(still || (sample.complete && sample.naturalWidth ? sample : null), still ? 'Imported photo' : 'Sample frame');
+}
+
+function updateCameraControls() {
+  $('camera').textContent = cameraPending ? 'Cancel camera' : stream ? 'Stop camera' : 'Start camera';
+  $('flip').hidden = !stream || cameraPending;
+}
+
+function closeCamera() {
   cancelAnimationFrame(frameRequest);
-  if(stream)stream.getTracks().forEach(track=>track.stop());
-  stream=null;video.srcObject=null;$('camera').textContent='Start camera';
+  const active = stream;
+  stream = null;
+  if (active) active.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
 }
-function selectSource(item,label){
-  source=item;$('mode').textContent=label;$('shoot').disabled=false;configure();
+
+function stopCamera() {
+  ++operation;
+  cameraPending = false;
+  closeCamera();
+  updateCameraControls();
+  if (source === video) returnToStill();
 }
-films.forEach((stock,index)=>{
-  const button=document.createElement('button');button.className='stock';
-  button.innerHTML='<img src="sample.jpg" alt=""><b></b><small></small>';
-  button.firstChild.style.filter=stock.thumb;button.querySelector('b').textContent=stock.name;button.querySelector('small').textContent=stock.note;
-  button.setAttribute('aria-pressed',String(index===film));
-  button.onclick=()=>{film=index;[...$('films').children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===film)));configure()};
-  $('films').append(button);
-});
-for(const id of ['body','zoom','ratio','exposure'])$(id).oninput=configure;
-sample.onload=()=>{if(!source)selectSource(sample,'Sample frame')};sample.src='sample.jpg';configure();
-$('status').textContent='Choose a film, start the live camera, or import a photo.';
-$('camera').onclick=async()=>{
-  const id=++request;
-  if(stream){stopCamera();selectSource(sample,'Sample frame');$('status').textContent='Camera stopped.';return}
-  if(!window.isSecureContext || !navigator.mediaDevices?.getUserMedia){
-    $('status').textContent='Live camera is unavailable in this browser. Open Halation directly in Chrome or Safari over HTTPS, or use Take photo with device camera.';
+
+function loop(time) {
+  if (source !== video || !stream) return;
+  if (video.readyState >= 2 && previousTime !== video.currentTime && time - lastRender >= 33) {
+    renderPreview();
+    previousTime = video.currentTime;
+    lastRender = time;
+  }
+  frameRequest = requestAnimationFrame(loop);
+}
+
+async function startCamera(direction) {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    status('Live camera needs a secure browser. Open Halation directly over HTTPS or use Device camera.', true);
     return;
   }
-  let opened;
-  $('camera').disabled=true;
-  $('status').textContent='Waiting for camera permission. Choose Allow if prompted.';
-  try{
-    opened=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
-    if(id!==request){opened.getTracks().forEach(t=>t.stop());return}
-    stream=opened;video.srcObject=opened;await video.play();
-    if(id!==request)return;
-    $('camera').textContent='Stop camera';selectSource(video,'Live camera');previousTime=-1;loop();
-    $('status').textContent='Camera ready. Frame your shot.';
-  }catch(e){
-    if(id!==request)return;
+  const id = ++operation;
+  if (source === video) returnToStill();
+  closeCamera();
+  cameraPending = true;
+  updateCameraControls();
+  status('Waiting for camera access. Choose Allow if prompted.');
+  try {
+    const opened = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: direction }, width: { ideal: 1920 }, height: { ideal: 1440 } },
+      audio: false,
+    });
+    if (id !== operation) {
+      opened.getTracks().forEach(track => track.stop());
+      return;
+    }
+    stream = opened;
+    video.srcObject = opened;
+    await video.play();
+    if (id !== operation) return;
+    facing = opened.getVideoTracks()[0]?.getSettings()?.facingMode || direction;
+    selectSource(video, 'Live camera');
+    previousTime = -1;
+    lastRender = 0;
+    frameRequest = requestAnimationFrame(loop);
+    for (const track of opened.getVideoTracks()) {
+      track.addEventListener('ended', () => {
+        if (stream !== opened) return;
+        stopCamera();
+        status('The camera disconnected. Start it again or import a photo.', true);
+      }, { once: true });
+    }
+    status('Camera ready. Choose your film and frame the shot.');
+  } catch (error) {
+    if (id !== operation) return;
+    closeCamera();
+    returnToStill();
+    const reason = {
+      NotAllowedError: 'Camera access was denied or restricted.',
+      NotFoundError: 'No camera was detected.',
+      NotReadableError: 'Your camera may be in use by another app.',
+    }[error.name] || 'Could not start the camera.';
+    status(reason + ' Check browser permissions or use Device camera or Import photo.', true);
+  } finally {
+    if (id === operation) {
+      cameraPending = false;
+      updateCameraControls();
+      updateCaptureButton();
+    }
+  }
+}
+
+$('camera').onclick = () => {
+  if (cameraPending || stream) {
     stopCamera();
-    const reason=e.name==='NotAllowedError'?'Camera access was denied or restricted.':e.name==='NotFoundError'?'No camera was detected.':'Could not start the live camera.';
-    $('status').textContent=reason+' Allow camera access in Chrome or Safari, or use Take photo with device camera.';
-  }finally{
-    if(id===request)$('camera').disabled=false;
+    status('Camera stopped.');
+  } else {
+    startCamera(facing);
   }
 };
-async function importPhoto(e){
-  const file=e.target.files[0];if(!file)return;
-  const photo=new Image(),url=URL.createObjectURL(file);
-  try{
-    $('status').textContent='Opening your photo…';
-    await new Promise((resolve,reject)=>{photo.onload=resolve;photo.onerror=reject;photo.src=url});
-    ++request;stopCamera();$('camera').disabled=false;selectSource(photo,'Imported photo');$('status').textContent='Photo loaded. Choose a frame and film.';
-  }catch{$('status').textContent='Could not read that image. Try a JPEG or PNG.'}
-  finally{URL.revokeObjectURL(url);e.target.value=''}
+$('flip').onclick = () => startCamera(facing === 'environment' ? 'user' : 'environment');
+
+async function importPhoto(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  const id = ++operation;
+  if (cameraPending) {
+    cameraPending = false;
+    closeCamera();
+    updateCameraControls();
+  }
+  const image = new Image();
+  const url = URL.createObjectURL(file);
+  status('Opening your photo…');
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = url;
+    });
+    if (id !== operation) return;
+    closeCamera();
+    updateCameraControls();
+    if (stillURL) URL.revokeObjectURL(stillURL);
+    still = image;
+    stillURL = url;
+    selectSource(image, 'Imported photo');
+    status('Photo imported. Choose a film and frame, then capture it.');
+  } catch {
+    if (id === operation) status('This file could not be opened. Try a JPEG or PNG.', true);
+  } finally {
+    if (stillURL !== url) URL.revokeObjectURL(url);
+  }
 }
-$('file').onchange=importPhoto;
-$('native-camera').onchange=importPhoto;
-$('shoot').onclick=async()=>{
-  const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=Number($('ratio').value);
-  const name='halation-'+films[film].name.toLowerCase().replace(' ','-')+'-'+Date.now()+'.jpg';
-  $('shoot').disabled=true;
-  try{
-    if(!draw(canvas.getContext('2d')))throw Error();
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error();
-    if(exportURL)URL.revokeObjectURL(exportURL);
-    exportURL=URL.createObjectURL(blob);exportFile=new File([blob],name,{type:'image/jpeg'});
-    $('save').href=exportURL;$('save').download=name;$('result').hidden=false;
-    $('share').hidden=!navigator.canShare?.({files:[exportFile]});
-    $('status').textContent='Frame captured. Save or share your JPEG.';
-  }catch{$('status').textContent='Capture failed. Please try again.'}
-  finally{$('shoot').disabled=false}
+
+$('file').onchange = importPhoto;
+$('native-camera').onchange = importPhoto;
+
+for (const stock of engine.stocks) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'stock';
+  button.dataset.stock = stock.id;
+  button.setAttribute('aria-label', stock.name + ', ' + stock.description);
+  const thumbnail = document.createElement('canvas');
+  thumbnail.width = 128;
+  thumbnail.height = 96;
+  thumbnail.setAttribute('aria-hidden', 'true');
+  const title = document.createElement('b');
+  title.textContent = stock.name;
+  const note = document.createElement('small');
+  note.textContent = stock.description;
+  button.append(thumbnail, title, note);
+  button.onclick = () => {
+    settings.stock = stock.id;
+    updateSettings();
+  };
+  $('films').append(button);
+}
+$('stock-count').textContent = engine.stocks.length + ' films';
+
+sample.onload = () => {
+  [...$('films').children].forEach(button => {
+    const options = { ...engine.defaults, stock: button.dataset.stock, zoom: 1 };
+    render(button.firstChild.getContext('2d'), sample, options);
+  });
+  if (!source) selectSource(sample, 'Sample frame');
 };
-$('share').onclick=async()=>{
-  try{await navigator.share({files:[exportFile]})}
-  catch(e){if(e.name!=='AbortError')$('status').textContent='Sharing unavailable. Use Save JPEG.'}
+sample.onerror = () => {
+  if (!source) {
+    $('empty-preview').textContent = 'Start camera or import a photo';
+    status('Sample unavailable. You can still select a photo or start the camera.', true);
+  }
 };
-window.addEventListener('pagehide',()=>{++request;stopCamera();$('camera').disabled=false;if(source===video)selectSource(sample,'Sample frame')});
+sample.src = 'sample.jpg';
+
+const controls = {
+  body: ['body', String],
+  zoom: ['zoom', Number],
+  ratio: ['frame', String],
+  exposure: ['exposure', Number],
+  grain: ['grain', Number],
+  vignette: ['vignette', Number],
+};
+Object.entries(controls).forEach(([id, [key, convert]]) => {
+  $(id).oninput = event => {
+    settings[key] = convert(event.target.value);
+    updateSettings();
+  };
+});
+
+function setOriginal(value) {
+  showOriginal = value;
+  $('original').setAttribute('aria-pressed', String(showOriginal));
+  $('original').textContent = showOriginal ? 'View film' : 'View original';
+  renderPreview();
+}
+$('original').onclick = () => setOriginal(!showOriginal);
+$('grid').onclick = () => {
+  const overlay = $('grid-overlay');
+  overlay.hidden = !overlay.hidden;
+  $('grid').setAttribute('aria-pressed', String(!overlay.hidden));
+  updateGrid();
+};
+
+$('reset').onclick = () => {
+  Object.assign(settings, engine.defaults);
+  Object.entries(controls).forEach(([id, [key]]) => { $(id).value = settings[key]; });
+  setOriginal(false);
+  updateSettings();
+  status('Film and settings reset.');
+};
+
+$('shoot').onclick = async () => {
+  if (capturing || !source) return;
+  capturing = true;
+  updateCaptureButton();
+  const options = { ...settings };
+  try {
+    const frame = engine.frames[options.frame];
+    const stock = engine.stocks.find(item => item.id === options.stock);
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.width;
+    canvas.height = frame.height;
+    if (!render(canvas.getContext('2d'), source, options)) throw new Error('No image');
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .94));
+    if (!blob) throw new Error('JPEG encoding failed');
+    const name = 'halation-' + stock.id + '-' + Date.now() + '.jpg';
+    if (exportURL) URL.revokeObjectURL(exportURL);
+    exportURL = URL.createObjectURL(blob);
+    exportFile = typeof File === 'function' ? new File([blob], name, { type: 'image/jpeg' }) : null;
+    $('capture-preview').src = exportURL;
+    $('capture-info').textContent = stock.name + ' · ' + frame.width + ' × ' + frame.height;
+    $('save').href = exportURL;
+    $('save').download = name;
+    $('result').hidden = false;
+    try {
+      $('share').hidden = !(exportFile && navigator.share && navigator.canShare?.({ files: [exportFile] }));
+    } catch {
+      $('share').hidden = true;
+    }
+    status('Frame captured. Save JPEG or share your photo.');
+    $('result').scrollIntoView({ block: 'nearest' });
+  } catch {
+    status('Could not capture this frame. Please try again.', true);
+  } finally {
+    capturing = false;
+    updateCaptureButton();
+  }
+};
+
+$('share').onclick = async () => {
+  if (!exportFile) return;
+  try {
+    await navigator.share({ files: [exportFile] });
+  } catch (error) {
+    if (error.name !== 'AbortError') status('Sharing is unavailable. Use Save JPEG.', true);
+  }
+};
+
+$('guide').onclick = () => $('help').showModal();
+window.addEventListener('resize', updateGrid);
+if (typeof ResizeObserver === 'function') new ResizeObserver(updateGrid).observe(view);
+window.addEventListener('pagehide', stopCamera);
+updateSettings();
+status('Start camera, use Device camera, or import a photo.');
